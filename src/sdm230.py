@@ -11,45 +11,30 @@ class SDM230:
     DEFAULT_BAUD = 9600
     DEFAULT_SLAVE = 1
 
-    # Input-register offsets.
-    # SDM230 measurements are 32-bit IEEE-754 floats occupying
-    # two consecutive 16-bit Modbus registers.
     REGISTERS = {
-        "voltage":              0,
-        "current":              6,
-        "active_power":        12,
-        "apparent_power":      18,
-        "reactive_power":      24,
-        "power_factor":        30,
-        "phase_angle":         36,
-        "frequency":           70,
+        "voltage": 0,
+        "current": 6,
+        "active_power": 12,
+        "apparent_power": 18,
+        "reactive_power": 24,
+        "power_factor": 30,
+        "phase_angle": 36,
+        "frequency": 70,
         "import_active_energy": 72,
         "export_active_energy": 74,
         "total_active_energy": 342,
     }
 
-
-    def __init__(
-        self,
-        port=DEFAULT_PORT,
-        baud=DEFAULT_BAUD,
-        slave=DEFAULT_SLAVE,
-        timeout=1.0,
-    ):
+    def __init__(self, port=DEFAULT_PORT, baud=DEFAULT_BAUD,
+                 slave=DEFAULT_SLAVE, timeout=1.0):
         if not 1 <= slave <= 247:
             raise ValueError(
                 f"Modbus slave address must be 1..247, got {slave}"
             )
-
         if baud <= 0:
-            raise ValueError(
-                f"Baud rate must be positive, got {baud}"
-            )
-
+            raise ValueError(f"Baud rate must be positive, got {baud}")
         if timeout <= 0:
-            raise ValueError(
-                f"Timeout must be positive, got {timeout}"
-            )
+            raise ValueError(f"Timeout must be positive, got {timeout}")
 
         self.port = port
         self.baud = baud
@@ -58,7 +43,6 @@ class SDM230:
         self._serial = None
 
     def open(self):
-        """Open the serial connection to the meter."""
         if self._serial is not None:
             return
 
@@ -72,7 +56,6 @@ class SDM230:
         )
 
     def close(self):
-        """Close the serial connection."""
         if self._serial is not None:
             self._serial.close()
             self._serial = None
@@ -86,12 +69,10 @@ class SDM230:
 
     @staticmethod
     def modbus_crc(data):
-        """Return the Modbus RTU CRC16 for data."""
         crc = 0xFFFF
 
         for byte in data:
             crc ^= byte
-
             for _ in range(8):
                 if crc & 1:
                     crc = (crc >> 1) ^ 0xA001
@@ -114,7 +95,6 @@ class SDM230:
         return request + crc.to_bytes(2, "little")
 
     def read_float(self, register):
-        """Read a 32-bit IEEE-754 value from an input-register offset."""
         if self._serial is None:
             raise RuntimeError("SDM230 serial port is not open")
 
@@ -149,9 +129,7 @@ class SDM230:
             )
 
         if response[1] & 0x80:
-            raise RuntimeError(
-                f"Modbus exception {response[2]}"
-            )
+            raise RuntimeError(f"Modbus exception {response[2]}")
 
         if response[1] != 0x04:
             raise RuntimeError(
@@ -166,16 +144,16 @@ class SDM230:
         return struct.unpack(">f", response[3:7])[0]
 
     def read(self, name):
-        """Read a named SDM230 measurement."""
         try:
             register = self.REGISTERS[name]
         except KeyError:
-            raise ValueError(f"Unknown SDM230 measurement: {name}") from None
+            raise ValueError(
+                f"Unknown SDM230 measurement: {name}"
+            ) from None
 
         return self.read_float(register)
 
     def read_all(self):
-        """Read all configured SDM230 measurements."""
         return {
             name: self.read_float(register)
             for name, register in self.REGISTERS.items()
