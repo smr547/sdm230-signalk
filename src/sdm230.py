@@ -4,161 +4,163 @@ import serial
 import struct
 
 
-PORT = "/dev/serial0"
-BAUD = 9600
-SLAVE = 1
+class SDM230:
+    """Eastron SDM230 Modbus RTU energy meter."""
 
-# SDM230 input-register offsets.
-# Each value is a 32-bit IEEE-754 float occupying two Modbus registers.
-REGISTERS = [
-    (0,   "Voltage",               "V"),
-    (6,   "Current",               "A"),
-    (12,  "Active power",          "W"),
-    (18,  "Apparent power",        "VA"),
-    (24,  "Reactive power",        "VAr"),
-    (30,  "Power factor",          ""),
-    (36,  "Phase angle",           "deg"),
-    (70,  "Frequency",             "Hz"),
-    (72,  "Import active energy",  "kWh"),
-    (74,  "Export active energy",  "kWh"),
-    (342, "Total active energy",   "kWh"),
-]
+    DEFAULT_PORT = "/dev/serial0"
+    DEFAULT_BAUD = 9600
+    DEFAULT_SLAVE = 1
 
+    # Input-register offsets.
+    # SDM230 measurements are 32-bit IEEE-754 floats occupying
+    # two consecutive 16-bit Modbus registers.
+    REGISTERS = {
+        "voltage":              0,
+        "current":              6,
+        "active_power":        12,
+        "apparent_power":      18,
+        "reactive_power":      24,
+        "power_factor":        30,
+        "phase_angle":         36,
+        "frequency":           70,
+        "import_active_energy": 72,
+        "export_active_energy": 74,
+        "total_active_energy": 342,
+    }
 
-def modbus_crc(data):
-    """Return the Modbus RTU CRC16 for data."""
-    crc = 0xFFFF
-
-    for byte in data:
-        crc ^= byte
-
-        for _ in range(8):
-            if crc & 1:
-                crc = (crc >> 1) ^ 0xA001
-            else:
-                crc >>= 1
-
-    return crc
-
-
-def build_read_input_registers_request(register, count=2):
-    """Build a Modbus RTU Read Input Registers (FC04) request."""
-    request = bytes([
-        SLAVE,
-        0x04,
-        (register >> 8) & 0xFF,
-        register & 0xFF,
-        (count >> 8) & 0xFF,
-        count & 0xFF,
-    ])
-
-    crc = modbus_crc(request)
-    return request + crc.to_bytes(2, "little")
-
-
-def read_float(ser, register):
-    """Read one 32-bit IEEE-754 float from an SDM230 input register."""
-    request = build_read_input_registers_request(register)
-
-    ser.reset_input_buffer()
-
-    print(f"TX [{register:3d}]: {request.hex(' ')}")
-
-    ser.write(request)
-    ser.flush()
-
-    # Normal FC04 response:
-    #
-    # slave
-    # function
-    # byte count
-    # four data bytes
-    # CRC low
-    # CRC high
-    #
-    response = ser.read(9)
-
-    print(f"RX [{register:3d}]: {response.hex(' ')}")
-
-    if not response:
-        raise RuntimeError("No response")
-
-    if len(response) < 5:
-        raise RuntimeError(
-            f"Response too short ({len(response)} bytes)"
-        )
-
-    received_crc = int.from_bytes(response[-2:], "little")
-    calculated_crc = modbus_crc(response[:-2])
-
-    if received_crc != calculated_crc:
-        raise RuntimeError(
-            f"Bad CRC: received {received_crc:04X}, "
-            f"calculated {calculated_crc:04X}"
-        )
-
-    if response[0] != SLAVE:
-        raise RuntimeError(
-            f"Unexpected slave address {response[0]}"
-        )
-
-    if response[1] & 0x80:
-        exception = response[2]
-        raise RuntimeError(
-            f"Modbus exception {exception}"
-        )
-
-    if response[1] != 0x04:
-        raise RuntimeError(
-            f"Unexpected function code {response[1]:02X}"
-        )
-
-    if response[2] != 4:
-        raise RuntimeError(
-            f"Unexpected byte count {response[2]}"
-        )
-
-    return struct.unpack(">f", response[3:7])[0]
-
-
-def main():
-    print(
-        "SDM230 Modbus RTU probe\n"
-        f"Port: {PORT}   Slave: {SLAVE}   "
-        f"{BAUD} baud 8N1\n"
-    )
-
-    with serial.Serial(
-        PORT,
-        baudrate=BAUD,
-        bytesize=serial.EIGHTBITS,
-        parity=serial.PARITY_NONE,
-        stopbits=serial.STOPBITS_ONE,
+    def __init__(
+        self,
+        port=DEFAULT_PORT,
+        baud=DEFAULT_BAUD,
+        slave=DEFAULT_SLAVE,
         timeout=1.0,
-    ) as ser:
+    ):
+        self.port = port
+        self.baud = baud
+        self.slave = slave
+        self.timeout = timeout
+        self._serial = None
 
-        results = []
+    def open(self):
+        """Open the serial connection to the meter."""
+        if self._serial is not None:
+            return
 
-        for register, name, unit in REGISTERS:
-            try:
-                value = read_float(ser, register)
-                results.append((name, value, unit, None))
-            except Exception as exc:
-                results.append((name, None, unit, str(exc)))
+        self._serial = serial.Serial(
+            self.port,
+            baudrate=self.baud,
+            bytesize=serial.EIGHTBITS,
+            parity=serial.PARITY_NONE,
+            stopbits=serial.STOPBITS_ONE,
+            timeout=self.timeout,
+        )
 
-            print()
+    def close(self):
+        """Close the serial connection."""
+        if self._serial is not None:
+            self._serial.close()
+            self._serial = None
 
-    print("SDM230 readings")
-    print("-" * 52)
+    def __enter__(self):
+        self.open()
+        return self
 
-    for name, value, unit, error in results:
-        if error:
-            print(f"{name:28s} ERROR: {error}")
-        elif unit:
-            print(f"{name:28s} {value:12.3f} {unit}")
-        else:
-            print(f"{name:28s} {value:12.3f}")
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.close()
 
+    @staticmethod
+    def modbus_crc(data):
+        """Return the Modbus RTU CRC16 for data."""
+        crc = 0xFFFF
 
-if __name__ == "__main__":
-    main()
+        for byte in data:
+            crc ^= byte
+
+            for _ in range(8):
+                if crc & 1:
+                    crc = (crc >> 1) ^ 0xA001
+                else:
+                    crc >>= 1
+
+        return crc
+
+    def _build_read_input_registers_request(self, register, count=2):
+        request = bytes([
+            self.slave,
+            0x04,
+            (register >> 8) & 0xFF,
+            register & 0xFF,
+            (count >> 8) & 0xFF,
+            count & 0xFF,
+        ])
+
+        crc = self.modbus_crc(request)
+        return request + crc.to_bytes(2, "little")
+
+    def read_float(self, register):
+        """Read a 32-bit IEEE-754 value from an input-register offset."""
+        if self._serial is None:
+            raise RuntimeError("SDM230 serial port is not open")
+
+        request = self._build_read_input_registers_request(register)
+
+        self._serial.reset_input_buffer()
+        self._serial.write(request)
+        self._serial.flush()
+
+        response = self._serial.read(9)
+
+        if not response:
+            raise RuntimeError("No response")
+
+        if len(response) < 5:
+            raise RuntimeError(
+                f"Response too short ({len(response)} bytes)"
+            )
+
+        received_crc = int.from_bytes(response[-2:], "little")
+        calculated_crc = self.modbus_crc(response[:-2])
+
+        if received_crc != calculated_crc:
+            raise RuntimeError(
+                f"Bad CRC: received {received_crc:04X}, "
+                f"calculated {calculated_crc:04X}"
+            )
+
+        if response[0] != self.slave:
+            raise RuntimeError(
+                f"Unexpected slave address {response[0]}"
+            )
+
+        if response[1] & 0x80:
+            raise RuntimeError(
+                f"Modbus exception {response[2]}"
+            )
+
+        if response[1] != 0x04:
+            raise RuntimeError(
+                f"Unexpected function code {response[1]:02X}"
+            )
+
+        if response[2] != 4:
+            raise RuntimeError(
+                f"Unexpected byte count {response[2]}"
+            )
+
+        return struct.unpack(">f", response[3:7])[0]
+
+    def read(self, name):
+        """Read a named SDM230 measurement."""
+        try:
+            register = self.REGISTERS[name]
+        except KeyError:
+            raise ValueError(f"Unknown SDM230 measurement: {name}") from None
+
+        return self.read_float(register)
+
+    def read_all(self):
+        """Read all configured SDM230 measurements."""
+        return {
+            name: self.read_float(register)
+            for name, register in self.REGISTERS.items()
+        }
