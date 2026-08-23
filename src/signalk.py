@@ -112,9 +112,20 @@ def _signalk_value(name, value):
     return value
 
 
-def build_delta(readings, source="sdm230"):
-    values = []
+def _update(source, context=None):
+    update = {"$source": source}
+    doc = {"updates": [update]}
 
+    if context:
+        doc["context"] = context
+
+    return doc, update
+
+
+def build_delta(readings, source="sdm230", context=None):
+    doc, update = _update(source, context)
+
+    values = []
     for name, value in readings.items():
         path = PATHS.get(name)
         if path is None:
@@ -125,33 +136,30 @@ def build_delta(readings, source="sdm230"):
             "value": _signalk_value(name, value),
         })
 
-    return {
-        "updates": [
-            {
-                "$source": source,
-                "values": values,
-            }
-        ]
-    }
+    update["values"] = values
+    return doc
 
 
-def build_meta(source="sdm230"):
-    return {
-        "updates": [
-            {
-                "$source": source,
-                "meta": [
-                    {"path": path, "value": value}
-                    for path, value in META.items()
-                ],
-            }
-        ]
-    }
+def build_meta(source="sdm230", context=None):
+    doc, update = _update(source, context)
+
+    update["meta"] = [
+        {"path": path, "value": value}
+        for path, value in META.items()
+    ]
+
+    return doc
 
 
-def delta_json(readings, source="sdm230"):
-    return json.dumps(build_delta(readings, source), indent=2)
+def delta_json(readings, source="sdm230", context=None):
+    return json.dumps(
+        build_delta(readings, source, context),
+        indent=2,
+    )
 
 
-def meta_json(source="sdm230"):
-    return json.dumps(build_meta(source), indent=2)
+def meta_json(source="sdm230", context=None):
+    return json.dumps(
+        build_meta(source, context),
+        indent=2,
+    )
