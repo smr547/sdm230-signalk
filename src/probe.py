@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 
+import argparse
+
 from sdm230 import SDM230
 
 
@@ -18,8 +20,50 @@ DISPLAY = [
 ]
 
 
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Read measurements from an Eastron SDM230 Modbus RTU meter."
+    )
+
+    parser.add_argument(
+        "--port",
+        default=SDM230.DEFAULT_PORT,
+        help=f"Serial port (default: {SDM230.DEFAULT_PORT})",
+    )
+
+    parser.add_argument(
+        "--baud",
+        type=int,
+        default=SDM230.DEFAULT_BAUD,
+        help=f"Baud rate (default: {SDM230.DEFAULT_BAUD})",
+    )
+
+    parser.add_argument(
+        "--slave",
+        type=int,
+        default=SDM230.DEFAULT_SLAVE,
+        help=f"Modbus slave address (default: {SDM230.DEFAULT_SLAVE})",
+    )
+
+    parser.add_argument(
+        "--timeout",
+        type=float,
+        default=1.0,
+        help="Serial response timeout in seconds (default: 1.0)",
+    )
+
+    return parser.parse_args()
+
+
 def main():
-    meter = SDM230()
+    args = parse_args()
+
+    meter = SDM230(
+        port=args.port,
+        baud=args.baud,
+        slave=args.slave,
+        timeout=args.timeout,
+    )
 
     print(
         "SDM230 Modbus RTU probe\n"

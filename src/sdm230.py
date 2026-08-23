@@ -28,6 +28,7 @@ class SDM230:
         "total_active_energy": 342,
     }
 
+
     def __init__(
         self,
         port=DEFAULT_PORT,
@@ -35,6 +36,21 @@ class SDM230:
         slave=DEFAULT_SLAVE,
         timeout=1.0,
     ):
+        if not 1 <= slave <= 247:
+            raise ValueError(
+                f"Modbus slave address must be 1..247, got {slave}"
+            )
+
+        if baud <= 0:
+            raise ValueError(
+                f"Baud rate must be positive, got {baud}"
+            )
+
+        if timeout <= 0:
+            raise ValueError(
+                f"Timeout must be positive, got {timeout}"
+            )
+
         self.port = port
         self.baud = baud
         self.slave = slave
