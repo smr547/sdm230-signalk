@@ -2,6 +2,7 @@
 
 import serial
 import struct
+import time
 
 
 class SDM230:
@@ -26,7 +27,8 @@ class SDM230:
     }
 
     def __init__(self, port=DEFAULT_PORT, baud=DEFAULT_BAUD,
-                 slave=DEFAULT_SLAVE, timeout=1.0):
+                 slave=DEFAULT_SLAVE, timeout=1.0,
+                 retries=1, inter_request_delay=0.01):
         if not 1 <= slave <= 247:
             raise ValueError(
                 f"Modbus slave address must be 1..247, got {slave}"
@@ -35,12 +37,21 @@ class SDM230:
             raise ValueError(f"Baud rate must be positive, got {baud}")
         if timeout <= 0:
             raise ValueError(f"Timeout must be positive, got {timeout}")
+        if retries < 0:
+            raise ValueError(f"Retries must be >= 0, got {retries}")
+        if inter_request_delay < 0:
+            raise ValueError(
+                f"Inter-request delay must be >= 0, got {inter_request_delay}"
+            )
 
         self.port = port
         self.baud = baud
         self.slave = slave
         self.timeout = timeout
+        self.retries = retries
+        self.inter_request_delay = inter_request_delay
         self._serial = None
+        self._last_request_time = None
 
     def open(self):
         if self._serial is not None:
@@ -94,15 +105,27 @@ class SDM230:
         crc = self.modbus_crc(request)
         return request + crc.to_bytes(2, "little")
 
-    def read_float(self, register):
+    def _wait_for_inter_request_gap(self):
+        if self._last_request_time is None:
+            return
+        remaining = (
+            self.inter_request_delay
+            - (time.monotonic() - self._last_request_time)
+        )
+        if remaining > 0:
+            time.sleep(remaining)
+
+    def _read_float_once(self, register):
         if self._serial is None:
             raise RuntimeError("SDM230 serial port is not open")
 
         request = self._build_read_input_registers_request(register)
 
+        self._wait_for_inter_request_gap()
         self._serial.reset_input_buffer()
         self._serial.write(request)
         self._serial.flush()
+        self._last_request_time = time.monotonic()
 
         response = self._serial.read(9)
 
@@ -142,6 +165,14 @@ class SDM230:
             )
 
         return struct.unpack(">f", response[3:7])[0]
+
+    def read_float(self, register):
+        for attempt in range(self.retries + 1):
+            try:
+                return self._read_float_once(register)
+            except RuntimeError:
+                if attempt >= self.retries:
+                    raise
 
     def read(self, name):
         try:

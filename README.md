@@ -109,3 +109,11 @@ value from the SignalK hello message.
 
 Metadata is sent once after every successful WebSocket connection or
 reconnection. Values are then sent at the configured polling interval.
+
+
+## Modbus RTU resilience
+
+Each register transaction is retried once after a communication failure.
+A 10 ms minimum gap is enforced between RTU requests. If both attempts fail,
+the measurement is omitted from that SignalK update and the existing warning
+is logged.
