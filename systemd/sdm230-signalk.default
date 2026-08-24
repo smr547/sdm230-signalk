@@ -1,0 +1,17 @@
+# /etc/default/sdm230-signalk
+#
+# The SignalK token is normally provisioned automatically and stored in
+# ~/.config/sdm230-signalk/ for the user running the service.
+
+SIGNALK_HOST=localhost
+SIGNALK_PORT=3000
+SIGNALK_SOURCE=sdm230
+
+SDM230_PORT=/dev/serial0
+SDM230_BAUD=9600
+SDM230_SLAVE=1
+SDM230_TIMEOUT=1.0
+SDM230_POLL_SECONDS=1.0
+
+SIGNALK_RECONNECT_SECONDS=5.0
+SIGNALK_ACCESS_DESCRIPTION="SDM230 EV Energy Meter"

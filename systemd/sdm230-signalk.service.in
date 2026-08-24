@@ -1,0 +1,19 @@
+[Unit]
+Description=SDM230 to SignalK publisher
+Documentation=https://github.com/smr547/sdm230-signalk
+Wants=network-online.target
+After=network-online.target signalk.service
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@PROJECT_DIR@
+EnvironmentFile=-/etc/default/sdm230-signalk
+ExecStart=/usr/bin/python3 @PROJECT_DIR@/src/publisher.py
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+
+[Install]
+WantedBy=multi-user.target

@@ -117,3 +117,46 @@ Each register transaction is retried once after a communication failure.
 A 10 ms minimum gap is enforced between RTU requests. If both attempts fail,
 the measurement is omitted from that SignalK update and the existing warning
 is logged.
+
+
+
+## systemd deployment
+
+The deployment is portable: neither the login name nor repository path is
+hard-coded in the service stored in this project.
+
+Run the installer from the cloned repository:
+
+```bash
+sudo ./systemd/install-service.sh
+```
+
+The installer determines the invoking user from `SUDO_USER`, determines that
+user's primary group, discovers the repository's actual absolute path, and
+generates `/etc/systemd/system/sdm230-signalk.service` from
+`systemd/sdm230-signalk.service.in`.
+
+For example, a repository under `/home/fred/software/sdm230-signalk` will
+produce a service that runs as `fred` from that directory.
+
+The installer deliberately does not start the service. Review:
+
+```bash
+cat /etc/default/sdm230-signalk
+cat /etc/systemd/system/sdm230-signalk.service
+```
+
+Then enable and start it:
+
+```bash
+sudo systemctl enable --now sdm230-signalk
+systemctl status sdm230-signalk --no-pager
+journalctl -u sdm230-signalk -f
+```
+
+SignalK credentials are stored under `~/.config/sdm230-signalk/` for the
+account running the service. Existing credentials for that user are reused;
+otherwise the normal SignalK Access Request procedure runs.
+
+The unit starts after `network-online.target` and SignalK, restarts after
+failures, and logs through journald.
