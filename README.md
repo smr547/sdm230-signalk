@@ -14,29 +14,29 @@ off-grid solar installation.
 
 ## Features
 
--   SDM230 Modbus RTU communication
--   RS485 serial transport
--   Signal K value and metadata mapping
--   authenticated WebSocket publication
--   automatic Signal K device access provisioning
--   persistent client UUID and token storage
--   Signal K `hello` validation
--   automatic use of the server `self` value as the default context
--   reconnect after WebSocket failure
--   retry of failed Modbus transactions
--   configurable polling interval and serial settings
--   command-line and environment configuration
--   portable systemd deployment
+- SDM230 Modbus RTU communication
+- RS485 serial transport
+- Signal K value and metadata mapping
+- authenticated WebSocket publication
+- automatic Signal K device access provisioning
+- persistent client UUID and token storage
+- Signal K `hello` validation
+- automatic use of the server `self` value as the default context
+- reconnect after WebSocket failure
+- retry of failed Modbus transactions
+- configurable polling interval and serial settings
+- command-line and environment configuration
+- portable systemd deployment
 
 ## Tested hardware
 
 The original installation uses:
 
--   Eastron SDM230-Modbus energy meter
--   Raspberry Pi running Linux
--   Waveshare RS485/CAN HAT, using its RS485 interface
--   9600 baud, 8N1
--   Modbus slave address 1
+- Eastron SDM230-Modbus energy meter
+- Raspberry Pi running Linux
+- Waveshare RS485/CAN HAT, using its RS485 interface
+- 9600 baud, 8N1
+- Modbus slave address 1
 
 The software communicates through a normal Linux serial device, so other
 Linux-compatible RS485 interfaces should also be usable by selecting the
@@ -44,11 +44,11 @@ appropriate device, for example `/dev/ttyUSB0`.
 
 ## Requirements
 
--   Python 3
--   `pyserial`
--   `websocket-client`
--   a Signal K server
--   permission for the runtime user to access the selected serial device
+- Python 3
+- `pyserial`
+- `websocket-client`
+- a Signal K server
+- permission for the runtime user to access the selected serial device
 
 Install the Python dependencies:
 
@@ -82,19 +82,19 @@ python3 src/probe.py --signalk-meta
 The SDM230 measurements are currently published beneath the
 `electrical.ev` path:
 
-  Signal K path                   Description               Signal K unit
-  ------------------------------- ------------------------- ---------------
-  `electrical.ev.voltage`         Line-to-neutral voltage   V
-  `electrical.ev.current`         Current                   A
-  `electrical.ev.realPower`       Real (active) power       W
-  `electrical.ev.apparentPower`   Apparent power            VA
-  `electrical.ev.reactivePower`   Reactive power            VAr
-  `electrical.ev.powerFactor`     Power factor              dimensionless
-  `electrical.ev.phaseAngle`      Phase angle               rad
-  `electrical.ev.frequency`       AC frequency              Hz
-  `electrical.ev.energy.import`   Imported active energy    J
-  `electrical.ev.energy.export`   Exported active energy    J
-  `electrical.ev.energy.total`    Total active energy       J
+| Signal K path                 | Description             | Signal K unit |
+|-------------------------------|-------------------------|---------------|
+| `electrical.ev.voltage`       | Line-to-neutral voltage | V             |
+| `electrical.ev.current`       | Current                 | A             |
+| `electrical.ev.realPower`     | Real (active) power     | W             |
+| `electrical.ev.apparentPower` | Apparent power          | VA            |
+| `electrical.ev.reactivePower` | Reactive power          | VAr           |
+| `electrical.ev.powerFactor`   | Power factor            | dimensionless |
+| `electrical.ev.phaseAngle`    | Phase angle             | rad           |
+| `electrical.ev.frequency`     | AC frequency            | Hz            |
+| `electrical.ev.energy.import` | Imported active energy  | J             |
+| `electrical.ev.energy.export` | Exported active energy  | J             |
+| `electrical.ev.energy.total`  | Total active energy     | J             |
 
 The SDM230 reports energy in kWh and phase angle in degrees. These
 values are converted to Signal K SI units (joules and radians) before
@@ -105,7 +105,7 @@ timeouts is published whenever the publisher establishes a connection.
 
 The `electrical.ev` prefix reflects the original EV-meter application.
 Making the path prefix configurable is tracked as an enhancement in
-[issue #1](https://github.com/smr547/sdm230-signalk/issues/1).
+issue \#1.
 
 ## First-run Signal K provisioning
 
@@ -217,16 +217,16 @@ measurements continue to be published.
 The implementation deliberately separates the meter, Signal K
 representation, transport and deployment concerns:
 
--   `src/sdm230.py` --- SDM230 / Modbus RTU device model
--   `src/signalk.py` --- Signal K mapping, unit conversion and document
-    generation
--   `src/signalk_ws.py` --- authenticated WebSocket transport and
-    `hello` validation
--   `src/signalk_access.py` --- access requests, persistent client
-    identity and token storage
--   `src/probe.py` --- diagnostic command-line client
--   `src/publisher.py` --- provisioning, meter polling and Signal K
-    publication
+- `src/sdm230.py` — SDM230 / Modbus RTU device model
+- `src/signalk.py` — Signal K mapping, unit conversion and document
+  generation
+- `src/signalk_ws.py` — authenticated WebSocket transport and `hello`
+  validation
+- `src/signalk_access.py` — access requests, persistent client identity
+  and token storage
+- `src/probe.py` — diagnostic command-line client
+- `src/publisher.py` — provisioning, meter polling and Signal K
+  publication
 
 Metadata is sent after every successful WebSocket connection or
 reconnection. Measurements are then published at the configured polling
@@ -245,17 +245,12 @@ sudo ./systemd/install-service.sh
 
 The installer determines:
 
--   the invoking user from `SUDO_USER`;
--   that user's primary group; and
--   the repository's actual absolute path.
+- the invoking user from `SUDO_USER`;
+- that user's primary group; and
+- the repository's actual absolute path.
 
-It then generates:
-
-``` text
-/etc/systemd/system/sdm230-signalk.service
-```
-
-from `systemd/sdm230-signalk.service.in`.
+It then generates `/etc/systemd/system/sdm230-signalk.service` from
+`systemd/sdm230-signalk.service.in`.
 
 The installer deliberately does not start the service. Review the
 generated configuration:
@@ -295,13 +290,13 @@ after failures, and logs through journald.
 Although the initial installation monitors an EV charging circuit, the
 same meter and bridge can be useful for:
 
--   solar generation monitoring;
--   grid import/export monitoring;
--   EV charging;
--   generator output;
--   shore-power monitoring;
--   household or workshop circuits; and
--   other single-phase AC energy measurements.
+- solar generation monitoring;
+- grid import/export monitoring;
+- EV charging;
+- generator output;
+- shore-power monitoring;
+- household or workshop circuits; and
+- other single-phase AC energy measurements.
 
 A future configurable Signal K path prefix will make these alternative
 roles easier to represent cleanly.
