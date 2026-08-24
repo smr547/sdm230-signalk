@@ -9,6 +9,7 @@ import websocket
 
 from sdm230 import SDM230
 from signalk import build_delta, build_meta
+from signalk_access import SignalKAccess
 from signalk_ws import SignalKWebSocket
 
 
@@ -79,6 +80,26 @@ def parse_args():
         help="SignalK $source (env: SIGNALK_SOURCE)",
     )
     parser.add_argument(
+        "--access-description",
+        default=env(
+            "SIGNALK_ACCESS_DESCRIPTION",
+            "SDM230 EV Energy Meter",
+        ),
+        help=(
+            "Description shown in SignalK Access Requests "
+            "(env: SIGNALK_ACCESS_DESCRIPTION)"
+        ),
+    )
+    parser.add_argument(
+        "--config-dir",
+        default=env("SDM230_SIGNALK_CONFIG_DIR"),
+        help=(
+            "Credential directory "
+            "(env: SDM230_SIGNALK_CONFIG_DIR; "
+            "default: ~/.config/sdm230-signalk)"
+        ),
+    )
+    parser.add_argument(
         "--secure",
         action="store_true",
         default=env("SIGNALK_SECURE", "0").lower() in {"1", "true", "yes"},
@@ -118,7 +139,8 @@ def parse_args():
 
     if args.sk_token in {"<TOKEN>", "TOKEN"}:
         parser.error(
-            "--sk-token is still a placeholder; supply a real SignalK token"
+            "--sk-token is still a placeholder; "
+            "omit it for automatic provisioning"
         )
 
     if args.sk_context in {"<CONTEXT>", "CONTEXT"}:
@@ -133,6 +155,54 @@ def parse_args():
         parser.error("--reconnect must be positive")
 
     return args
+
+
+def obtain_token(args):
+    if args.sk_token:
+        LOG.info("Using SignalK token supplied by configuration")
+        return args.sk_token
+
+    access = SignalKAccess(
+        host=args.sk_host,
+        port=args.sk_port,
+        secure=args.secure,
+        config_dir=args.config_dir,
+        description=args.access_description,
+        poll_seconds=args.reconnect,
+    )
+
+    existing = access.load_token()
+    if existing:
+        LOG.info("Using stored SignalK device token")
+        return existing
+
+    LOG.info("No stored SignalK token; requesting device access")
+
+    def requested(client_id, state, href):
+        LOG.info(
+            "SignalK access requested: clientId=%s state=%s href=%s",
+            client_id,
+            state,
+            href,
+        )
+
+    def pending():
+        LOG.warning(
+            "SignalK access request pending. "
+            "Approve '%s' in the SignalK Admin UI.",
+            args.access_description,
+        )
+
+    def approved():
+        LOG.info("SignalK access approved; token saved")
+
+    token, _ = access.provision(
+        on_requested=requested,
+        on_pending=pending,
+        on_approved=approved,
+    )
+
+    return token
 
 
 def read_measurements(meter):
@@ -186,6 +256,8 @@ def main():
         format="%(asctime)s %(levelname)s %(message)s",
     )
 
+    token = obtain_token(args)
+
     meter = SDM230(
         port=args.port,
         baud=args.baud,
@@ -196,7 +268,7 @@ def main():
     sk = SignalKWebSocket(
         host=args.sk_host,
         port=args.sk_port,
-        token=args.sk_token,
+        token=token,
         secure=args.secure,
     )
 
