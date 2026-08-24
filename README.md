@@ -110,6 +110,27 @@ value from the SignalK hello message.
 Metadata is sent once after every successful WebSocket connection or
 reconnection. Values are then sent at the configured polling interval.
 
+## Signal K paths
+
+The SDM230 measurements are published beneath the `electrical.ev` path:
+
+| Signal K path | Description | Unit |
+|---|---|---|
+| `electrical.ev.voltage` | Line-to-neutral voltage | V |
+| `electrical.ev.current` | Current | A |
+| `electrical.ev.activePower` | Active power | W |
+| `electrical.ev.apparentPower` | Apparent power | VA |
+| `electrical.ev.reactivePower` | Reactive power | VAr |
+| `electrical.ev.powerFactor` | Power factor | — |
+| `electrical.ev.phaseAngle` | Phase angle | degrees |
+| `electrical.ev.frequency` | AC frequency | Hz |
+| `electrical.ev.importActiveEnergy` | Imported active energy | kWh |
+| `electrical.ev.exportActiveEnergy` | Exported active energy | kWh |
+| `electrical.ev.totalActiveEnergy` | Total active energy | kWh |
+
+Signal K metadata describing each path and its units is published when the
+publisher connects to the server.
+
 
 ## Modbus RTU resilience
 
